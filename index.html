@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Décodeur Voyants</title>
+<!-- PWA : manifeste, couleur de barre, icônes -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a0d12">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* ===== Thème : variables clair / sombre (modifiez ici les couleurs) ===== */
+:root{
+  --bg:#f6f7f9; --card:#fff; --txt:#1b1f24; --mute:#5b6570; --line:#d9dee4; --accent:#1f4e8c;
+  --rouge:#c62828; --orange:#b85c00; --vert:#2e7d32; --bleu:#1565c0;
+  --rouge-bg:#fdeaea; --orange-bg:#fff1e0; --info-bg:#e8f1fb;
+  color-scheme:light;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#12161b; --card:#1b2128; --txt:#e8ecf0; --mute:#a2adb8; --line:#2d3640; --accent:#7fb2ff;
+    --rouge:#ff6b6b; --orange:#ffa94d; --vert:#6fcf75; --bleu:#6aa9ff;
+    --rouge-bg:#3a1b1b; --orange-bg:#3a2a14; --info-bg:#172536; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12161b; --card:#1b2128; --txt:#e8ecf0; --mute:#a2adb8; --line:#2d3640; --accent:#7fb2ff;
+  --rouge:#ff6b6b; --orange:#ffa94d; --vert:#6fcf75; --bleu:#6aa9ff;
+  --rouge-bg:#3a1b1b; --orange-bg:#3a2a14; --info-bg:#172536; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:16px 16px 90px}
+h1{font-size:1.4rem;margin:0 0 4px} h2{font-size:1.1rem;margin:0 0 10px}
+p{margin:0 0 8px}
+.mute{color:var(--mute);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+.warn{background:var(--orange-bg);border-color:var(--orange)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 16px;min-height:44px;display:inline-block}
+:root[data-theme="dark"] .btn{color:#10151b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn{color:#10151b}}
+.btn.sec{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#preview{max-width:100%;max-height:45vh;border-radius:8px;display:none;margin-top:10px}
+input[type=search]{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;min-height:36px}
+.chip[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+:root[data-theme="dark"] .chip[aria-pressed="true"]{color:#10151b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .chip[aria-pressed="true"]{color:#10151b}}
+/* Grille de sélection visuelle */
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px;background:#07090d;padding:10px;border-radius:14px;border:1px solid #1d2630}
+.tile{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:10px 6px;border:2px solid #1f2a36;border-radius:12px;background:#0f141b;color:#dfe6ee}
+.tile[aria-pressed="true"]{border-color:#8fc1ff;box-shadow:0 0 0 2px #8fc1ff;background:#16202b}
+.ico{display:inline-grid;place-items:center;width:52px;height:52px}
+.ico svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 2px currentColor) drop-shadow(0 0 8px currentColor)}
+/* Couleurs néon (identiques en thème clair et sombre : le tableau de bord est toujours sombre) */
+.c-rouge{color:#ff3b3b} .c-orange{color:#ffa21a} .c-vert{color:#35ff7a} .c-bleu{color:#3aa0ff}
+.res h3 .ico{width:34px;height:34px;background:#07090d;border-radius:8px;padding:4px;vertical-align:middle;margin-right:6px}
+.tile small{font-size:.85rem;line-height:1.25}
+/* Résultats */
+.res{border-left:8px solid;border-radius:10px;padding:12px;margin:10px 0;background:var(--card);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.res.danger{border-left-color:var(--rouge);background:var(--rouge-bg)}
+.res.warn{border-left-color:var(--orange);background:var(--orange-bg)}
+.res.info{border-left-color:var(--bleu);background:var(--info-bg)}
+.badge{display:inline-block;font-size:.8rem;font-weight:700;padding:2px 8px;border-radius:6px;border:1px solid currentColor;margin-right:6px}
+.danger .badge{color:var(--rouge)} .warn .badge{color:var(--orange)} .info .badge{color:var(--bleu)}
+.res h3{margin:6px 0;font-size:1.05rem}
+.alert{background:var(--rouge);color:#fff;border-radius:10px;padding:12px;font-weight:600;margin:10px 0}
+:root[data-theme="dark"] .alert{color:#10151b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .alert{color:#10151b}}
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;align-items:center;gap:8px}
+.table-wrap{overflow-x:auto}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Décodeur de voyants de bord</h1>
+    <p class="mute">Identifiez un voyant, comprenez-le et sachez quoi faire.</p>
+    <!-- Zone d’installation PWA (masquée une fois l’app installée) -->
+    <div id="installZone" class="card" style="margin:10px 0">
+      <button class="btn" id="install" hidden>Installer l’application</button>
+      <p class="mute" id="offline" hidden>✓ Prête à fonctionner hors ligne.</p>
+      <p class="mute" id="hint" style="margin:6px 0 0">Pas de bouton ? Dans Chrome : menu ⋮ → « Installer l’application » ou « Ajouter à l’écran d’accueil ».</p>
+    </div>
+  </header>
+
+  <!-- Avertissement obligatoire -->
+  <section class="card warn" role="note" aria-label="Avertissement">
+    <strong>⚠️ Aide à l’interprétation uniquement.</strong>
+    Cet outil ne remplace pas un diagnostic professionnel ni le manuel de votre véhicule.
+    <strong>Voyant rouge : arrêtez-vous dès que possible en sécurité</strong>, coupez le moteur et demandez de l’aide.
+  </section>
+
+  <!-- Étape 1 : photo (optionnelle) -->
+  <section class="card" aria-labelledby="t1">
+    <h2 id="t1">1. Photo du tableau de bord (facultatif)</h2>
+    <p class="mute">La photo reste sur votre appareil. Gardez-la affichée pour comparer avec les icônes ci-dessous.</p>
+    <div class="row">
+      <label class="btn" for="photo">📷 Prendre / importer une photo</label>
+      <input id="photo" type="file" accept="image/*" capture="environment" hidden>
+      <button class="btn sec" id="clearPhoto" hidden>Retirer la photo</button>
+    </div>
+    <img id="preview" alt="Photo du tableau de bord importée">
+    <p class="mute" style="margin-top:10px">
+      Limite : la reconnaissance automatique n’est pas intégrée (voir « Améliorations »). Repérez vos voyants sur la photo, puis touchez les icônes correspondantes.
+    </p>
+  </section>
+
+  <!-- Étape 2 : recherche / sélection -->
+  <section class="card" aria-labelledby="t2">
+    <h2 id="t2">2. Trouvez vos voyants</h2>
+    <label for="q" class="mute">Recherche par nom ou mot-clé (ex. « huile », « pneu », « moteur »)</label>
+    <input id="q" type="search" placeholder="Rechercher…" autocomplete="off">
+    <div class="row" id="cats" role="group" aria-label="Filtrer par catégorie" style="margin-top:10px"></div>
+    <div class="row" id="cols" role="group" aria-label="Filtrer par couleur" style="margin-top:8px"></div>
+    <p class="mute" id="count" aria-live="polite" style="margin-top:10px"></p>
+    <div id="grid"></div>
+  </section>
+
+  <!-- Étape 3 : résultats -->
+  <section id="resultats" class="card" aria-labelledby="t3" aria-live="polite">
+    <h2 id="t3">3. Vos voyants et que faire</h2>
+    <div id="out"><p class="mute">Touchez un voyant ci-dessus pour afficher son explication.</p></div>
+    <button class="btn sec" id="reset" hidden>Tout désélectionner</button>
+  </section>
+
+  <section class="card">
+    <h2>Légende des couleurs</h2>
+    <p><strong style="color:var(--rouge)">Rouge</strong> : danger ou défaut de sécurité, arrêt recommandé.<br>
+    <strong style="color:var(--orange)">Orange / jaune</strong> : avertissement, à faire vérifier rapidement.<br>
+    <strong style="color:var(--vert)">Vert</strong> / <strong style="color:var(--bleu)">bleu</strong> : fonction activée, information.</p>
+  </section>
+</main>
+
+<div id="bar" hidden>
+  <span id="barTxt" aria-live="polite"></span>
+  <button class="btn" id="goRes">Voir le détail</button>
+</div>
+
+<script>
+/* ============================================================
+   BASE DE DONNÉES DES VOYANTS — pour en ajouter, copiez une ligne.
+   n = nom | i = symbole | c = couleur (rouge|orange|vert|bleu)
+   g = gravité (danger|warn|info) | k = catégorie
+   m = signification | a = action recommandée | t = mots-clés de recherche
+   ============================================================ */
+const V = [
+ {n:"Pression d’huile moteur",i:"🛢️",c:"rouge",g:"danger",k:"Moteur",m:"La pression d’huile est insuffisante : le moteur n’est plus lubrifié correctement.",a:"S’arrêter immédiatement en sécurité et couper le moteur. Vérifier le niveau d’huile. Ne pas repartir sans dépannage si le voyant persiste.",t:"huile graisseur lubrification"},
+ {n:"Température du liquide de refroidissement",i:"🌡️",c:"rouge",g:"danger",k:"Moteur",m:"Le moteur surchauffe, risque de casse moteur (joint de culasse).",a:"S’arrêter immédiatement, couper le moteur, attendre le refroidissement. Ne jamais ouvrir le bouchon à chaud. Appeler un dépanneur.",t:"surchauffe thermomètre eau radiateur"},
+ {n:"Niveau de liquide de refroidissement",i:"💧",c:"orange",g:"warn",k:"Moteur",m:"Le niveau de liquide de refroidissement est trop bas.",a:"Moteur froid, vérifier et compléter le niveau. Si le voyant revient, consulter un garagiste rapidement (fuite possible).",t:"eau radiateur fuite"},
+ {n:"Voyant moteur (diagnostic)",i:"⚙️",c:"orange",g:"warn",k:"Moteur",m:"Défaut détecté par le calculateur (injection, allumage, capteurs, dépollution). Si le voyant clignote : raté de combustion grave.",a:"Fixe : rouler doucement et consulter un garagiste rapidement. Clignotant ou voyant rouge : s’arrêter dès que possible, risque de dommage au catalyseur.",t:"check engine injection catalyseur defaut moteur"},
+ {n:"Batterie / circuit de charge",i:"🔋",c:"rouge",g:"danger",k:"Électricité",m:"La batterie ne se recharge plus (alternateur, courroie ou câblage défaillant).",a:"Couper les consommateurs inutiles et rejoindre un garage sans tarder. Autonomie limitée : l’assistance de freinage et de direction peut s’interrompre. En cas de doute, s’arrêter.",t:"alternateur charge electrique"},
+ {n:"Frein (liquide ou frein à main)",i:"🅿️",c:"rouge",g:"danger",k:"Freinage",m:"Frein à main serré, ou niveau de liquide de frein trop bas / défaut du circuit de freinage.",a:"Vérifier que le frein à main est desserré. S’il reste allumé : s’arrêter immédiatement, ne pas rouler (freinage possiblement défaillant) et appeler un dépanneur.",t:"frein a main liquide de frein parking"},
+ {n:"Plaquettes de frein usées",i:"🛞",c:"orange",g:"warn",k:"Freinage",m:"Les plaquettes de frein sont presque usées.",a:"Faire remplacer les plaquettes rapidement, ne pas attendre le prochain entretien.",t:"plaquette disque usure"},
+ {n:"ABS",i:"🔒",c:"orange",g:"warn",k:"Freinage",m:"Le système antiblocage des roues est désactivé. Le freinage normal reste disponible mais sans anti-blocage.",a:"Rouler prudemment, distances de freinage augmentées. Consulter un garagiste rapidement.",t:"antiblocage freinage capteur"},
+ {n:"ESP / antipatinage",i:"🌀",c:"orange",g:"warn",k:"Freinage",m:"Fixe : système de stabilité en défaut ou désactivé. Clignotant : le système agit (adhérence faible).",a:"Clignotant : ralentir. Fixe : conduite prudente et contrôle chez un garagiste.",t:"esp asr tcs stabilite derapage"},
+ {n:"Airbag / prétensionneurs",i:"🧍",c:"rouge",g:"danger",k:"Sécurité",m:"Défaut du système airbag : il pourrait ne pas se déclencher en cas d’accident (ou se déclencher à tort).",a:"Faire contrôler sans délai par un professionnel. Ne pas intervenir soi-même. Éviter les trajets non indispensables.",t:"airbag securite coussin gonflable"},
+ {n:"Ceinture non bouclée",i:"🪢",c:"rouge",g:"warn",k:"Sécurité",m:"Une ceinture n’est pas attachée (conducteur ou passager).",a:"Boucler toutes les ceintures avant de rouler.",t:"ceinture securite"},
+ {n:"Porte ou coffre ouvert",i:"🚪",c:"rouge",g:"warn",k:"Sécurité",m:"Une porte, le coffre ou le capot n’est pas bien fermé.",a:"S’arrêter en sécurité et bien fermer. Ne pas rouler porte ouverte.",t:"coffre capot ouvert"},
+ {n:"Pression des pneus (TPMS)",i:"🛞",c:"orange",g:"warn",k:"Pneus et direction",m:"Un ou plusieurs pneus sont sous-gonflés ou crevés.",a:"Ralentir, contrôler la pression et l’état des pneus à la prochaine station sûre. Pneu crevé : s’arrêter et ne pas rouler.",t:"pneu gonflage crevaison tpms"},
+ {n:"Direction assistée",i:"🎛️",c:"orange",g:"warn",k:"Pneus et direction",m:"Défaut de l’assistance de direction : volant plus dur à tourner.",a:"Garder une conduite prudente. Si le voyant est rouge ou la direction très dure : s’arrêter. Consulter un garagiste rapidement.",t:"volant assistance"},
+ {n:"AdBlue",i:"🧪",c:"orange",g:"warn",k:"Dépollution",m:"Niveau d’AdBlue bas ou défaut du système de dépollution SCR. Le démarrage peut être bloqué après une certaine distance.",a:"Faire l’appoint en AdBlue rapidement, avant de couper le moteur si possible. Si défaut : consulter un garagiste.",t:"scr diesel uree nox"},
+ {n:"Filtre à particules (FAP)",i:"🌫️",c:"orange",g:"warn",k:"Dépollution",m:"Le filtre à particules est encrassé ou la régénération n’a pas pu se faire.",a:"Rouler quelques minutes à vitesse soutenue (voie rapide) pour régénérer. Si le voyant persiste : garage.",t:"fap dpf diesel particules"},
+ {n:"Préchauffage diesel",i:"🌡️",c:"orange",g:"info",k:"Moteur",m:"Fixe avant démarrage : bougies de préchauffage en action. Clignotant en roulant : défaut moteur.",a:"Attendre l’extinction avant de démarrer. Si clignotant en roulant : consulter un garagiste.",t:"bougies diesel prechauffage spirale"},
+ {n:"Niveau de carburant bas",i:"⛽",c:"orange",g:"warn",k:"Autres",m:"Réserve de carburant atteinte.",a:"Faire le plein rapidement. Éviter la panne sèche, surtout sur diesel (désamorçage).",t:"essence reservoir plein"},
+ {n:"Défaut d’éclairage (ampoule)",i:"💡",c:"orange",g:"warn",k:"Éclairage",m:"Une ampoule extérieure est grillée ou défectueuse.",a:"Vérifier et remplacer l’ampoule dès que possible (contrôle routier, sécurité).",t:"ampoule feu defaut lampe"},
+ {n:"Feux de croisement",i:"🔆",c:"vert",g:"info",k:"Éclairage",m:"Les feux de croisement sont allumés.",a:"Aucune action nécessaire.",t:"phares code"},
+ {n:"Feux de route",i:"🔷",c:"bleu",g:"info",k:"Éclairage",m:"Les feux de route sont allumés.",a:"Repasser en feux de croisement à l’approche d’un autre véhicule.",t:"pleins phares"},
+ {n:"Clignotants / warning",i:"↔️",c:"vert",g:"info",k:"Éclairage",m:"Les clignotants ou les feux de détresse sont actifs.",a:"Penser à les éteindre après la manœuvre.",t:"warning detresse"},
+ {n:"Antibrouillard",i:"🌁",c:"vert",g:"info",k:"Éclairage",m:"Les feux antibrouillard sont allumés (avant : vert, arrière : orange).",a:"Éteindre dès que la visibilité redevient normale.",t:"brouillard"},
+ {n:"Régulateur / limiteur de vitesse",i:"⏱️",c:"vert",g:"info",k:"Aides à la conduite",m:"Le régulateur ou le limiteur de vitesse est activé.",a:"Aucune action nécessaire. Rester attentif.",t:"cruise control"},
+ {n:"Start & Stop",i:"⏯️",c:"vert",g:"info",k:"Aides à la conduite",m:"Le moteur s’est mis en veille à l’arrêt (vert) ou la fonction est désactivée (orange).",a:"Aucune action nécessaire.",t:"stop start arret auto"},
+ {n:"Niveau de lave-glace",i:"🚿",c:"orange",g:"info",k:"Autres",m:"Le niveau de liquide lave-glace est bas.",a:"Faire l’appoint à la prochaine occasion.",t:"essuie-glace"},
+ {n:"Entretien / révision",i:"🔧",c:"orange",g:"info",k:"Autres",m:"Une échéance d’entretien ou de révision approche.",a:"Prendre rendez-vous chez un garagiste.",t:"cle vidange service"}
+];
+/* ICÔNES SVG originales (viewBox 24×24, trait = couleur du voyant, halo néon via CSS).
+   Clé = nom exact du voyant. Pour en ajouter : une ligne ici. Le champ i (emoji) n’est plus utilisé. */
+const T = (x,y,s,t) => `<text x="${x}" y="${y}" font-size="${s}" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="system-ui,sans-serif">${t}</text>`;
+const BR = `<path d="M5 6.5a8 8 0 0 0 0 11M19 6.5a8 8 0 0 1 0 11"/>`;
+const LAMP = `<path d="M9 5a7 7 0 0 0 0 14c3 0 4-3 4-7s-1-7-4-7z"/>`;
+const ICONS = {
+ "Pression d’huile moteur": `<path d="M3 11h11l3-3h3M7 11V8h4M14 11v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6"/><path d="M20 12.5c1.2 1.5 1.2 2.7 0 3.7-1.2-1-1.2-2.2 0-3.7z"/>`,
+ "Température du liquide de refroidissement": `<path d="M8 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/><path d="M16 7c1-1 2 1 3 0M16 11c1-1 2 1 3 0"/>`,
+ "Niveau de liquide de refroidissement": `<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/><path d="M9 14c1-1 2 1 3 0s2 1 3 0"/>`,
+ "Voyant moteur (diagnostic)": `<path d="M3 10v5M21 11v4M6 8h3l1-2h4l1 2h4v10H9l-3-3z"/>`,
+ "Batterie / circuit de charge": `<rect x="3" y="8" width="18" height="11" rx="1"/><path d="M7 8V5h3v3M14 8V5h3v3M7 13.5h3M15.5 12v3M14 13.5h3"/>`,
+ "Frein (liquide ou frein à main)": `<circle cx="12" cy="12" r="4.5"/>${BR}<path d="M12 10v2.5M12 14.5v.1"/>`,
+ "Plaquettes de frein usées": `<circle cx="12" cy="12" r="4.5" stroke-dasharray="2 2"/>${BR}`,
+ "ABS": `<circle cx="12" cy="12" r="5.5"/>${BR}${T(12,13.6,4.6,"ABS")}`,
+ "ESP / antipatinage": `${T(12,11,6.5,"ESP")}<path d="M5 15c3-2.5 11 2.5 14 0M5 19c3-2.5 11 2.5 14 0"/>`,
+ "Airbag / prétensionneurs": `<circle cx="9" cy="6" r="2"/><path d="M9 9v5h4M9 14l-2 5"/><circle cx="16.5" cy="13" r="3.8"/>`,
+ "Ceinture non bouclée": `<circle cx="12" cy="5" r="2"/><path d="M8 21l1-10h6l1 10M9 11l7 6"/>`,
+ "Porte ou coffre ouvert": `<path d="M3 17h18M5 17l1.5-5 3-3h6l3 3 1.5 5M10 9L6 4"/>`,
+ "Pression des pneus (TPMS)": `<path d="M6 18a8 8 0 1 1 12 0"/><path d="M12 8v5M12 16v.1M4 18h16"/>`,
+ "Direction assistée": `<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M4 12h6M14 12h6M12 14v6"/>`,
+ "AdBlue": `<path d="M12 2.5c3.5 4 5.5 6.5 5.5 9.5a5.5 5.5 0 0 1-11 0c0-3 2-5.5 5.5-9.5z"/>${T(12,14,4.5,"NH3")}`,
+ "Filtre à particules (FAP)": `<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 10v.1M7 14v.1M12 10v.1M12 14v.1M17 10v.1M17 14v.1" stroke-width="2.6"/>`,
+ "Préchauffage diesel": `<path d="M2 12c0-4 3-4 3 0s3 4 3 0 3-4 3 0 3 4 3 0 3-4 3 0"/>`,
+ "Niveau de carburant bas": `<path d="M5 20V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v15M4 20h10M13 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3M7 8h4v3H7z"/>`,
+ "Défaut d’éclairage (ampoule)": `<path d="M9 18h6M10 21h4M8.5 14a6 6 0 1 1 7 0c-1 1-1.5 2-1.5 4h-4c0-2-.5-3-1.5-4z"/><path d="M12 7.5v3M12 12.5v.1"/>`,
+ "Feux de croisement": `${LAMP}<path d="M16 7l5 2M16 12l5 2M16 17l5 2"/>`,
+ "Feux de route": `${LAMP}<path d="M16 7h5M16 12h5M16 17h5"/>`,
+ "Clignotants / warning": `<path d="M3 12l6-5v3h3v4H9v3z"/><path d="M21 12l-6-5v3h-3v4h3v3z"/>`,
+ "Antibrouillard": `${LAMP}<path d="M16 7h3.5M16 12h3.5M16 17h3.5M22 6c-1.5 2 1.5 4 0 6s1.5 4 0 6"/>`,
+ "Régulateur / limiteur de vitesse": `<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1"/>`,
+ "Start & Stop": `<path d="M19 12a7 7 0 1 1-2.5-5.4M17 3v4h-4"/>${T(12,14.5,7,"A")}`,
+ "Niveau de lave-glace": `<path d="M3 17c3-8 15-8 18 0z"/><path d="M12 15l-3-6M12 15V8M12 15l3-6"/>`,
+ "Entretien / révision": `<path d="M14 6a4 4 0 0 0 5 5l-9 9a2.1 2.1 0 0 1-3-3l9-9a4 4 0 0 0-2-2z"/>`
+};
+const icon = v => `<span class="ico c-${v.c}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[v.n]||T(12,16,12,"?")}</svg></span>`;
+
+const GRAV = {danger:["Danger immédiat",0], warn:["Avertissement",1], info:["Information",2]};
+const COLS = ["rouge","orange","vert","bleu"];
+const sel = new Set();          // indices sélectionnés
+let fCat = "", fCol = "";       // filtres actifs
+const $ = id => document.getElementById(id);
+const norm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+
+/* ---- Filtres (catégories / couleurs) ---- */
+function makeChips(el, list, setter, getter){
+  const all = ["Tous", ...list];
+  el.innerHTML = all.map(v => `<button class="chip" aria-pressed="${(getter()||"Tous")===v}" data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join("");
+  el.onclick = e => { const b = e.target.closest(".chip"); if(!b) return; setter(b.dataset.v==="Tous"?"":b.dataset.v); render(); };
+}
+/* ---- Affichage de la grille ---- */
+function renderGrid(){
+  const q = norm($("q").value.trim());
+  const list = V.map((v,i)=>({v,i})).filter(({v}) =>
+    (!fCat || v.k===fCat) && (!fCol || v.c===fCol) &&
+    (!q || norm(v.n+" "+v.t+" "+v.k+" "+v.m).includes(q)));
+  $("count").textContent = list.length + " voyant(s) affiché(s)";
+  $("grid").innerHTML = list.length ? list.map(({v,i}) =>
+    `<button class="tile" data-i="${i}" aria-pressed="${sel.has(i)}" aria-label="${v.n}, ${v.c}">
+       ${icon(v)}<small>${v.n}</small></button>`).join("")
+    : `<p class="mute">Aucun résultat. Essayez un autre mot ou retirez un filtre.</p>`;
+}
+/* ---- Résultats triés par gravité ---- */
+function renderOut(){
+  const items = [...sel].map(i=>V[i]).sort((a,b)=>GRAV[a.g][1]-GRAV[b.g][1]);
+  const hasRed = items.some(v=>v.c==="rouge");
+  $("reset").hidden = !items.length;
+  $("bar").hidden = !items.length;
+  $("barTxt").textContent = items.length + " voyant(s) sélectionné(s)";
+  if(!items.length){ $("out").innerHTML = `<p class="mute">Touchez un voyant ci-dessus pour afficher son explication.</p>`; return; }
+  $("out").innerHTML = (hasRed ? `<div class="alert" role="alert">🛑 Voyant rouge : arrêtez-vous dès que possible en sécurité, coupez le moteur et suivez les actions ci-dessous.</div>` : "")
+   + items.map(v => `<article class="res ${v.g}">
+      <span class="badge">${GRAV[v.g][0]}</span><span class="mute">Couleur : ${v.c}</span>
+      <h3>${icon(v)}${v.n}</h3>
+      <p><strong>Signification :</strong> ${v.m}</p>
+      <p><strong>Action recommandée :</strong> ${v.a}</p></article>`).join("");
+}
+function render(){
+  makeChips($("cats"), [...new Set(V.map(v=>v.k))], x=>fCat=x, ()=>fCat);
+  makeChips($("cols"), COLS, x=>fCol=x, ()=>fCol);
+  renderGrid(); renderOut();
+}
+/* ---- Événements ---- */
+$("grid").onclick = e => { const t = e.target.closest(".tile"); if(!t) return; const i=+t.dataset.i; sel.has(i)?sel.delete(i):sel.add(i); renderGrid(); renderOut(); };
+$("q").oninput = renderGrid;
+$("reset").onclick = () => { sel.clear(); renderGrid(); renderOut(); };
+$("goRes").onclick = () => $("resultats").scrollIntoView({behavior:"smooth"});
+/* ---- Photo : aperçu local uniquement (aucun envoi réseau) ---- */
+$("photo").onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => { $("preview").src = r.result; $("preview").style.display="block"; $("clearPhoto").hidden=false; };
+  r.readAsDataURL(f);
+};
+$("clearPhoto").onclick = () => { $("preview").style.display="none"; $("preview").removeAttribute("src"); $("photo").value=""; $("clearPhoto").hidden=true; };
+/* HOOK RECONNAISSANCE : pour brancher une API de vision (hors page publiée),
+   envoyez $("preview").src à votre service, puis appelez sel.add(indexVoyant) et renderGrid(); renderOut(). */
+/* ===== PWA : bouton d’installation + service worker (hors ligne) ===== */
+let evtInstall = null;
+const btnInstall = $("install");
+if (matchMedia("(display-mode: standalone)").matches) $("installZone").hidden = true;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); evtInstall = e; btnInstall.hidden = false; });
+btnInstall.onclick = async () => { if(!evtInstall) return; evtInstall.prompt(); await evtInstall.userChoice; evtInstall = null; btnInstall.hidden = true; };
+window.addEventListener("appinstalled", () => { $("installZone").hidden = true; });
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js")
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => { $("offline").hidden = false; })
+    .catch(() => {});
+}
+render();
+</script>
+</body>
+</html>
